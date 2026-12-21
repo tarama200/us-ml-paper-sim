@@ -1,0 +1,7 @@
+data/
+results/
+.venv/
+__pycache__/
+*.pyc
+paper_trading/model_*.pkl
+run_silent.vbs
