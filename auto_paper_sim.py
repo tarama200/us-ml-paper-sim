@@ -1,22 +1,12 @@
-"""Automated $10,000 US Stock Paper-Trading Simulator (2-3 Month Forward Test).
+"""Automated $10,000 US Stock Paper-Trading Simulator — LONG & SHORT Edition (2-3 Month Forward Test).
 
 Features:
-  - Simulates TWO parallel $10,000 portfolios + $10,000 SPY Buy&Hold benchmark:
-      Portfolio A: High-Conviction Long-Only (edge 12.5%-17.5%) + Kelly sizing + 1:1 RSP Hedge
-      Portfolio B: Standard Long-Only (edge >= 10%) + Kelly sizing (Unhedged)
-  - Idempotent & catch-up safe: safe to run on every PC boot/login and daily after US close.
-    Automatically processes every new US trading day in chronological order without duplicate trades.
-  - Realistic fills: signals generated at Close[t], bought at Open[t+1], sold at Close[t+5],
+  - Simulates TWO parallel $10,000 Long+Short portfolios + $10,000 SPY Buy&Hold benchmark:
+      Portfolio A: High-Conviction Long+Short (|edge| 12.5%-17.5%) + Kelly sizing + 1:1 RSP Hedge
+      Portfolio B: Standard Long+Short (|edge| >= 10%) + Kelly sizing (Unhedged)
+  - Separate Long vs Short stats in the dashboard so you can objectively compare both sides live.
+  - Realistic fills: signals at Close[t], entered at Open[t+1], closed at Close[t+5],
     0.2% cost per leg (0.4% round-trip), idle cash earns 4% annualized T-bill yield.
-  - Outputs:
-      paper_sim/dashboard.html       (one-click visual dashboard)
-      paper_sim/paper_sim_report.xlsx (Excel ledger & equity curve)
-      paper_sim/state.json           (persistent account state)
-      paper_sim/run_log.txt          (execution log)
-
-Usage:
-  python auto_paper_sim.py            # Fetch latest Yahoo data + simulate new days + update dashboard
-  python auto_paper_sim.py --no-fetch # Use existing local data without downloading
 """
 import datetime as dt
 import json
@@ -33,7 +23,6 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-# Fix curl_cffi SSL error (curl 77) on Windows paths with non-ASCII chars
 _ascii_ca = pathlib.Path(tempfile.gettempdir()) / "yf_cacert.pem"
 shutil.copyfile(certifi.where(), _ascii_ca)
 os.environ["CURL_CA_BUNDLE"] = str(_ascii_ca)
@@ -210,37 +199,34 @@ def init_portfolio(name, hedge_rsp, edge_min, edge_max):
         "edge_min": edge_min,
         "edge_max": edge_max,
         "cash": INIT_CASH,
-        "positions": [],      # active positions
-        "pending_buys": [],   # queued for next trading day's Open
+        "positions": [],
+        "pending_orders": [],
         "closed_trades": [],
-        "equity_curve": [],   # list of {date, equity, cash, invested, n_pos, spy_eq}
+        "equity_curve": [],
     }
 
 
 def load_or_init_state(start_date_str, spy_start_price):
     if STATE_JSON.exists():
         with open(STATE_JSON, "r", encoding="utf-8") as fp:
-            return json.load(fp)
+            st = json.load(fp)
+            if st.get("mode") == "long_short":
+                return st
     return {
+        "mode": "long_short",
         "created_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "start_date": start_date_str,
         "last_processed_date": None,
         "spy_start_price": float(spy_start_price),
         "portfolios": {
-            "A_HighConv_Hedged": init_portfolio("方案A: 高置信(12.5-17.5%) + 凯利 + RSP对冲", True, 0.125, 0.175),
-            "B_Standard_Unhedged": init_portfolio("方案B: 全信号(>=10%) + 凯利 + 不对冲", False, 0.10, 1.0),
+            "A_HighConv_Hedged": init_portfolio("方案A: 高置信多空(12.5-17.5%) + 凯利 + RSP对冲", True, 0.125, 0.175),
+            "B_Standard_Unhedged": init_portfolio("方案B: 全信号多空(|edge|>=10%) + 凯利 + 不对冲", False, 0.10, 1.0),
         },
     }
 
 
 def step_portfolio_day(port, cur_dt, c, o, today_signals, spy_eq):
-    """Process one trading day chronologically:
-       1) Accrue idle cash T-bill interest
-       2) Execute pending_buys at today's Open
-       3) Age positions and close any reaching H=5 trading days at today's Close
-       4) Mark-to-market equity at today's Close
-       5) Queue new signals from today's Close for NEXT trading day's Open
-    """
+    """Process one trading day chronologically for Long & Short positions."""
     date_str = cur_dt.strftime("%Y-%m-%d")
     rsp_o = float(o.loc[cur_dt, "RSP"])
     rsp_c = float(c.loc[cur_dt, "RSP"])
@@ -249,15 +235,15 @@ def step_portfolio_day(port, cur_dt, c, o, today_signals, spy_eq):
     if port["cash"] > 0:
         port["cash"] *= (1.0 + DAILY_CASH_RATE)
 
-    # 2) Fill pending_buys at today's Open
+    # 2) Fill pending_orders at today's Open (both Long and Short, 100% cash-backed)
     held_tickers = {pos["ticker"] for pos in port["positions"]}
     cur_eq_est = port["cash"] + sum(
-        pos["shares"] * float(o.loc[cur_dt, pos["ticker"]])
+        pos["cost_basis"] + pos["side"] * pos["shares"] * (float(o.loc[cur_dt, pos["ticker"]]) - pos["entry_price"])
         for pos in port["positions"]
         if pos["ticker"] in o.columns and pd.notna(o.loc[cur_dt, pos["ticker"]])
     )
 
-    for order in port["pending_buys"]:
+    for order in port["pending_orders"]:
         tkr = order["ticker"]
         if tkr in held_tickers or tkr not in o.columns:
             continue
@@ -265,23 +251,25 @@ def step_portfolio_day(port, cur_dt, c, o, today_signals, spy_eq):
         if pd.isna(op) or op <= 0:
             continue
         op = float(op)
-        target_usd = min(cur_eq_est * order["weight"], port["cash"] / (1.0 + LEG_COST))
+        side = int(order["side"])
+        target_usd = min(cur_eq_est * order["weight"], port["cash"] / (1.0 + LEG_COST + (RSP_LEG_COST if port["hedge_rsp"] else 0.0)))
         if target_usd < 50.0:
             continue
         fee = target_usd * LEG_COST
         rsp_fee = (target_usd * RSP_LEG_COST) if port["hedge_rsp"] else 0.0
         shares = target_usd / op
-        rsp_short_shares = (target_usd / rsp_o) if (port["hedge_rsp"] and rsp_o > 0) else 0.0
+        rsp_shares = (target_usd / rsp_o) if (port["hedge_rsp"] and rsp_o > 0) else 0.0
         port["cash"] -= (target_usd + fee + rsp_fee)
         port["positions"].append({
             "ticker": tkr,
+            "side": side,
             "signal_date": order["signal_date"],
             "entry_date": date_str,
             "entry_price": round(op, 4),
             "shares": shares,
             "cost_basis": round(target_usd, 2),
             "rsp_entry_price": round(rsp_o, 4) if port["hedge_rsp"] else 0.0,
-            "rsp_short_shares": rsp_short_shares,
+            "rsp_shares": rsp_shares,
             "edge_pct": order["edge_pct"],
             "weight_pct": round(order["weight"] * 100, 2),
             "days_held": 0,
@@ -290,30 +278,32 @@ def step_portfolio_day(port, cur_dt, c, o, today_signals, spy_eq):
             "unrealized_pct": 0.0,
         })
         held_tickers.add(tkr)
-    port["pending_buys"] = []
+    port["pending_orders"] = []
 
-    # 3) Update holdings & exit positions that reached H=5 days at today's Close
+    # 3) Update holdings & exit positions reaching H=5 trading days at today's Close
     still_open = []
     for pos in port["positions"]:
         tkr = pos["ticker"]
+        side = int(pos["side"])
         cl = float(c.loc[cur_dt, tkr]) if (tkr in c.columns and pd.notna(c.loc[cur_dt, tkr])) else pos["last_price"]
         pos["last_price"] = round(cl, 4)
         pos["days_held"] += 1
 
-        stock_val = pos["shares"] * cl
-        hedge_pnl = pos["rsp_short_shares"] * (pos["rsp_entry_price"] - rsp_c) if port["hedge_rsp"] else 0.0
-        gross_pnl = (stock_val - pos["cost_basis"]) + hedge_pnl
+        stock_pnl = side * pos["shares"] * (cl - pos["entry_price"])
+        hedge_pnl = ((-side) * pos["rsp_shares"] * (rsp_c - pos["rsp_entry_price"])) if port["hedge_rsp"] else 0.0
+        gross_pnl = stock_pnl + hedge_pnl
         pos["unrealized_pnl"] = round(gross_pnl, 2)
         pos["unrealized_pct"] = round(gross_pnl / pos["cost_basis"] * 100, 2)
 
         if pos["days_held"] >= H:
-            exit_fee = stock_val * LEG_COST + ((pos["rsp_short_shares"] * rsp_c * RSP_LEG_COST) if port["hedge_rsp"] else 0.0)
-            net_proceeds = stock_val + hedge_pnl - exit_fee
+            exit_fee = (pos["shares"] * cl) * LEG_COST + ((pos["rsp_shares"] * rsp_c * RSP_LEG_COST) if port["hedge_rsp"] else 0.0)
             entry_fees = pos["cost_basis"] * (LEG_COST + (RSP_LEG_COST if port["hedge_rsp"] else 0.0))
-            net_pnl = net_proceeds - pos["cost_basis"] - entry_fees
+            net_proceeds = pos["cost_basis"] + gross_pnl - exit_fee
+            net_pnl = gross_pnl - entry_fees - exit_fee
             port["cash"] += net_proceeds
             port["closed_trades"].append({
                 "ticker": tkr,
+                "side": side,
                 "signal_date": pos["signal_date"],
                 "entry_date": pos["entry_date"],
                 "exit_date": date_str,
@@ -330,7 +320,9 @@ def step_portfolio_day(port, cur_dt, c, o, today_signals, spy_eq):
 
     # 4) Mark-to-market total equity
     invested_val = sum(
-        pos["shares"] * pos["last_price"] + (pos["rsp_short_shares"] * (pos["rsp_entry_price"] - rsp_c) if port["hedge_rsp"] else 0.0)
+        pos["cost_basis"]
+        + int(pos["side"]) * pos["shares"] * (pos["last_price"] - pos["entry_price"])
+        + ((-int(pos["side"])) * pos["rsp_shares"] * (rsp_c - pos["rsp_entry_price"]) if port["hedge_rsp"] else 0.0)
         for pos in port["positions"]
     )
     total_eq = port["cash"] + invested_val
@@ -343,17 +335,18 @@ def step_portfolio_day(port, cur_dt, c, o, today_signals, spy_eq):
         "spy_eq": round(spy_eq, 2),
     })
 
-    # 5) Queue new signals for NEXT trading day's Open
+    # 5) Queue new Long & Short signals for NEXT trading day's Open
     held_now = {pos["ticker"] for pos in port["positions"]}
     eligible = [
         s for s in today_signals
-        if port["edge_min"] <= s["edge"] < port["edge_max"] and s["ticker"] not in held_now
+        if port["edge_min"] <= abs(s["edge"]) < port["edge_max"] and s["ticker"] not in held_now
     ]
-    eligible.sort(key=lambda x: x["edge"], reverse=True)
-    port["pending_buys"] = [
+    eligible.sort(key=lambda x: abs(x["edge"]), reverse=True)
+    port["pending_orders"] = [
         {
             "signal_date": date_str,
             "ticker": s["ticker"],
+            "side": s["side"],
             "edge_pct": round(s["edge"] * 100, 2),
             "weight": s["kelly_w"],
             "close": round(s["close"], 2),
@@ -366,7 +359,7 @@ def step_portfolio_day(port, cur_dt, c, o, today_signals, spy_eq):
 
 def build_svg_chart(eq_a, eq_b):
     if len(eq_a) < 2:
-        return "<p style='color:#94a3b8;padding:16px'>模拟盘刚启动第 1 天，明天起将自动绘制净值对比曲线。</p>"
+        return "<p style='color:#94a3b8;padding:16px'>多空模拟盘刚启动第 1 天，明天起将自动绘制净值对比曲线。</p>"
     w, h, pad = 820, 240, 38
     vals = [x["equity"] for x in eq_a] + [x["equity"] for x in eq_b] + [x["spy_eq"] for x in eq_a]
     ymin, ymax = min(vals) * 0.995, max(vals) * 1.005
@@ -386,12 +379,18 @@ def build_svg_chart(eq_a, eq_b):
         f"<svg viewBox='0 0 {w} {h}' style='width:100%;max-width:860px;height:auto;background:#0f172a;border-radius:10px'>"
         f"<line x1='{pad}' y1='{h-pad}' x2='{w-pad}' y2='{h-pad}' stroke='#334155'/>"
         f"<text x='{pad}' y='20' fill='#94a3b8' font-size='12'>最高 ${ymax:,.0f} | 最低 ${ymin:,.0f} | "
-        f"蓝=方案A(高置信对冲)  绿=方案B(标准不对冲)  灰=SPY基准</text>"
+        f"蓝=方案A(高置信多空对冲)  绿=方案B(全信号多空)  灰=SPY基准</text>"
         + poly(eq_a, "spy_eq", "#64748b")
         + poly(eq_b, "equity", "#22c55e")
         + poly(eq_a, "equity", "#38bdf8")
         + "</svg>"
     )
+
+
+def side_badge(side):
+    if int(side) > 0:
+        return "<span style='background:#14532d;color:#86efac;padding:2px 6px;border-radius:4px;font-weight:600'>做多 LONG</span>"
+    return "<span style='background:#7f1d1d;color:#fca5a5;padding:2px 6px;border-radius:4px;font-weight:600'>做空 SHORT</span>"
 
 
 def render_dashboard(state):
@@ -407,27 +406,31 @@ def render_dashboard(state):
         spy_pct = (spy_eq / INIT_CASH - 1.0) * 100
         closed = port["closed_trades"]
         win_pct = (sum(1 for t in closed if t["net_pnl_usd"] > 0) / len(closed) * 100) if closed else 0.0
+        l_pnl = sum(t["net_pnl_usd"] for t in closed if int(t.get("side", 1)) > 0)
+        s_pnl = sum(t["net_pnl_usd"] for t in closed if int(t.get("side", 1)) < 0)
+        n_l_open = sum(1 for pos in port["positions"] if int(pos.get("side", 1)) > 0)
+        n_s_open = sum(1 for pos in port["positions"] if int(pos.get("side", 1)) < 0)
         color = "#22c55e" if pnl >= 0 else "#ef4444"
         return f"""
         <div class='card' style='border-top:4px solid {accent}'>
           <h3>{port['name']}</h3>
           <div class='big'>${eq:,.2f} <span style='color:{color};font-size:18px'>({pnl:+,.2f} / {pnl_pct:+.2f}%)</span></div>
           <div class='meta'>
-            剩余现金: <b>${port['cash']:,.2f}</b> | 当前持仓: <b>{len(port['positions'])}只</b> |
-            明日待买: <b>{len(port['pending_buys'])}只</b><br/>
-            已平仓: <b>{len(closed)}笔</b> (胜率 {win_pct:.1f}%) | 同期 SPY: <b>{spy_pct:+.2f}%</b>
+            剩余现金: <b>${port['cash']:,.2f}</b> | 持仓: <b>{n_l_open}多 / {n_s_open}空</b> |
+            明日待开: <b>{len(port['pending_orders'])}只</b><br/>
+            已平仓: <b>{len(closed)}笔</b> (胜率 {win_pct:.1f}%) | 做多累计: <b>${l_pnl:+,.0f}</b> / 做空累计: <b>${s_pnl:+,.0f}</b> | 同期 SPY: <b>{spy_pct:+.2f}%</b>
           </div>
         </div>"""
 
     def rows_pending(port, label):
-        if not port["pending_buys"]:
-            return f"<tr><td colspan='6' style='color:#94a3b8'>{label}: 明日无新开仓信号（现金继续吃 4% 年化息）</td></tr>"
+        if not port["pending_orders"]:
+            return f"<tr><td colspan='7' style='color:#94a3b8'>{label}: 明日无新开仓信号（现金继续吃 4% 年化息）</td></tr>"
         out = []
-        for o in port["pending_buys"]:
+        for o in port["pending_orders"]:
             out.append(
-                f"<tr><td>{label}</td><td><b>{o['ticker']}</b></td><td>${o['close']:.2f}</td>"
-                f"<td>+{o['edge_pct']:.2f}%</td><td>{o['weight']*100:.1f}% (~${o['weight']*INIT_CASH:,.0f})</td>"
-                f"<td>年化波动 {o['ann_vol_pct']:.0f}% / 日均额 ${o['adv20_m']:.0f}M</td></tr>"
+                f"<tr><td>{label}</td><td>{side_badge(o['side'])}</td><td><b>{o['ticker']}</b></td><td>${o['close']:.2f}</td>"
+                f"<td>{o['edge_pct']:+.2f}%</td><td>{o['weight']*100:.1f}% (~${o['weight']*INIT_CASH:,.0f})</td>"
+                f"<td>波动 {o['ann_vol_pct']:.0f}% / 均额 ${o['adv20_m']:.0f}M</td></tr>"
             )
         return "".join(out)
 
@@ -436,7 +439,7 @@ def render_dashboard(state):
         for pos in port["positions"]:
             c_col = "#22c55e" if pos["unrealized_pnl"] >= 0 else "#ef4444"
             out.append(
-                f"<tr><td>{label}</td><td><b>{pos['ticker']}</b></td><td>{pos['entry_date']}</td>"
+                f"<tr><td>{label}</td><td>{side_badge(pos['side'])}</td><td><b>{pos['ticker']}</b></td><td>{pos['entry_date']}</td>"
                 f"<td>${pos['entry_price']:.2f}</td><td>${pos['last_price']:.2f}</td>"
                 f"<td>${pos['cost_basis']:,.0f}</td><td>{pos['days_held']}/{H}天</td>"
                 f"<td style='color:{c_col}'><b>${pos['unrealized_pnl']:+,.2f} ({pos['unrealized_pct']:+.2f}%)</b></td></tr>"
@@ -448,7 +451,7 @@ def render_dashboard(state):
         for t in reversed(port["closed_trades"][-30:]):
             c_col = "#22c55e" if t["net_pnl_usd"] >= 0 else "#ef4444"
             out.append(
-                f"<tr><td>{label}</td><td><b>{t['ticker']}</b></td><td>{t['entry_date']} → {t['exit_date']}</td>"
+                f"<tr><td>{label}</td><td>{side_badge(t.get('side', 1))}</td><td><b>{t['ticker']}</b></td><td>{t['entry_date']} → {t['exit_date']}</td>"
                 f"<td>${t['entry_price']:.2f} → ${t['exit_price']:.2f}</td><td>${t['cost_basis']:,.0f}</td>"
                 f"<td style='color:{c_col}'><b>${t['net_pnl_usd']:+,.2f} ({t['net_ret_pct']:+.2f}%)</b></td></tr>"
             )
@@ -456,13 +459,13 @@ def render_dashboard(state):
 
     open_html = rows_open(pa, "方案A") + rows_open(pb, "方案B")
     if not open_html:
-        open_html = "<tr><td colspan='8' style='color:#94a3b8'>当前暂无持仓（等待下一交易日开盘自动成交）</td></tr>"
+        open_html = "<tr><td colspan='9' style='color:#94a3b8'>当前暂无持仓（等待下一交易日开盘自动成交）</td></tr>"
     closed_html = rows_closed(pa, "方案A") + rows_closed(pb, "方案B")
     if not closed_html:
-        closed_html = "<tr><td colspan='6' style='color:#94a3b8'>暂无已平仓记录（持满 5 个交易日后自动平仓结算）</td></tr>"
+        closed_html = "<tr><td colspan='7' style='color:#94a3b8'>暂无已平仓记录（持满 5 个交易日后自动平仓结算）</td></tr>"
 
     html = f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>美股 $10,000 自动模拟盘看板</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>美股 $10,000 多空自动模拟盘看板</title>
 <style>
   body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:16px; }}
   h1 {{ margin:0 0 6px 0; font-size:22px; }}
@@ -474,23 +477,23 @@ def render_dashboard(state):
   .meta {{ font-size:12px; color:#94a3b8; line-height:1.7; }}
   h2 {{ font-size:15px; margin:20px 0 8px 0; color:#38bdf8; }}
   .wrap {{ overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:8px; }}
-  table {{ width:100%; min-width:560px; border-collapse:collapse; background:#1e293b; font-size:12px; }}
+  table {{ width:100%; min-width:600px; border-collapse:collapse; background:#1e293b; font-size:12px; }}
   th, td {{ padding:8px 10px; text-align:left; border-bottom:1px solid #334155; white-space:nowrap; }}
   th {{ background:#0f172a; color:#94a3b8; font-weight:600; }}
 </style></head><body>
-<h1>美股 LightGBM 错配反转 — $10,000 自动模拟盘</h1>
-<div class="sub">启动日: {state['start_date']} | 最新行情日: <b>{last_dt}</b> | 更新时间: {dt.datetime.now().strftime('%Y-%m-%d %H:%M')} | 规则锁死（次日开盘买，持满5天收盘卖，双边0.4%成本）</div>
+<h1>美股 LightGBM 错配反转 — $10,000 多空自动模拟盘</h1>
+<div class="sub">模式: <b>多空双做 (Long & Short)</b> | 启动日: {state['start_date']} | 最新行情日: <b>{last_dt}</b> | 更新时间: {dt.datetime.now().strftime('%Y-%m-%d %H:%M')} | 次日开盘成交，持满5天收盘平仓，双边0.4%成本</div>
 <div class="grid">{card_html(pa, "#38bdf8")}{card_html(pb, "#22c55e")}</div>
 <h2>净值曲线对比（$10,000 起步）</h2>
 {build_svg_chart(pa["equity_curve"], pb["equity_curve"])}
-<h2>下一交易日开盘待自动买入清单</h2>
-<div class="wrap"><table><tr><th>组合</th><th>代码</th><th>最新收盘</th><th>模型偏离</th><th>凯利仓位</th><th>特征备注</th></tr>
+<h2>下一交易日开盘待自动开仓清单</h2>
+<div class="wrap"><table><tr><th>组合</th><th>方向</th><th>代码</th><th>最新收盘</th><th>模型偏离</th><th>凯利仓位</th><th>特征备注</th></tr>
 {rows_pending(pa, "方案A")}{rows_pending(pb, "方案B")}</table></div>
 <h2>当前模拟持仓（实时盯市）</h2>
-<div class="wrap"><table><tr><th>组合</th><th>代码</th><th>买入日</th><th>买入开盘价</th><th>最新收盘</th><th>投入本金</th><th>持有天数</th><th>浮动盈亏</th></tr>
+<div class="wrap"><table><tr><th>组合</th><th>方向</th><th>代码</th><th>开仓日</th><th>开仓开盘价</th><th>最新收盘</th><th>投入本金</th><th>持有天数</th><th>浮动盈亏</th></tr>
 {open_html}</table></div>
 <h2>最近已平仓记录（近 30 笔）</h2>
-<div class="wrap"><table><tr><th>组合</th><th>代码</th><th>持有区间</th><th>买→卖价格</th><th>投入本金</th><th>净盈亏（扣0.4%成本）</th></tr>
+<div class="wrap"><table><tr><th>组合</th><th>方向</th><th>代码</th><th>持有区间</th><th>开→平价格</th><th>投入本金</th><th>净盈亏（扣0.4%成本）</th></tr>
 {closed_html}</table></div>
 </body></html>"""
     DASH_HTML.write_text(html, encoding="utf-8")
@@ -554,17 +557,19 @@ def main():
 
         today_signals = []
         for tkr, edge in zip(today_f.index, edges):
-            if edge < 0.10:
+            if abs(edge) < 0.10:
                 continue
             cl = float(c.loc[cur_dt, tkr])
             adv = float(adv20_all.loc[cur_dt, tkr])
             av = float(ann_vol_all.loc[cur_dt, tkr])
             if np.isnan(cl) or cl < 5.0 or np.isnan(adv) or adv < 10_000_000:
                 continue
+            side = 1 if edge > 0 else -1
             av_clean = max(av, 0.20) if not np.isnan(av) else 0.50
-            kw = float(np.clip(KELLY_SCALE * (float(edge) / (av_clean ** 2)), MIN_POS_WEIGHT, MAX_POS_WEIGHT))
+            kw = float(np.clip(KELLY_SCALE * (abs(float(edge)) / (av_clean ** 2)), MIN_POS_WEIGHT, MAX_POS_WEIGHT))
             today_signals.append({
                 "ticker": tkr,
+                "side": side,
                 "edge": float(edge),
                 "close": cl,
                 "adv20_m": adv / 1e6,
@@ -577,7 +582,9 @@ def main():
             step_portfolio_day(port, cur_dt, c, o, today_signals, spy_eq)
 
         state["last_processed_date"] = cur_dt.strftime("%Y-%m-%d")
-        log(f"Processed {cur_dt.date()} | Eligible Long signals (>=10%): {len(today_signals)}")
+        n_l = sum(1 for s in today_signals if s["side"] > 0)
+        n_s = sum(1 for s in today_signals if s["side"] < 0)
+        log(f"Processed {cur_dt.date()} | Eligible signals (|edge|>=10%): {n_l} Long / {n_s} Short")
 
     with open(STATE_JSON, "w", encoding="utf-8") as fp:
         json.dump(state, fp, ensure_ascii=False, indent=2)
