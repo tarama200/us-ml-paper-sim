@@ -1,0 +1,53 @@
+name: Daily US Paper Trading ($10k Sim)
+
+on:
+  schedule:
+    # Mon-Fri at 22:15 UTC (17:15 EST / 18:15 EDT / 15:15 MST, safely after US close)
+    - cron: '15 22 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-paper-sim:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install --quiet pandas numpy lightgbm scikit-learn openpyxl yfinance certifi
+
+      - name: Restore cached OHLCV data and monthly model
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/daily_ohlcv.pkl
+            paper_trading/model_*.pkl
+          key: ml-paper-data-${{ github.run_id }}
+          restore-keys: |
+            ml-paper-data-
+
+      - name: Fetch initial OHLCV if missing
+        run: |
+          if [ ! -f data/daily_ohlcv.pkl ]; then
+            python fetch_ohlcv.py
+          fi
+
+      - name: Run daily $10,000 paper trading simulator
+        run: python auto_paper_sim.py
+
+      - name: Commit updated state and mobile dashboard
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add paper_sim/ docs/
+          git diff --staged --quiet || git commit -m "Daily paper sim update $(date -u +%Y-%m-%d)"
+          git push
