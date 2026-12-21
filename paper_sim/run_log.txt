@@ -8,3 +8,6 @@
 [2026-12-21 21:56:36] Data updated through 2026-12-21 (4,167,921 rows)
 [2026-12-21 21:56:42] Processed 2026-12-21 | Eligible signals (|edge|>=10%): 0 Long / 0 Short
 [2026-12-21 21:56:42] Dashboard updated -> /home/runner/work/us-ml-paper-sim/us-ml-paper-sim/paper_sim/dashboard.html
+[2026-12-21 22:50:03] Updating Yahoo Finance bars from 2026-12-14 (1505 tickers)...
+[2026-12-21 22:51:24] Data updated through 2026-12-21 (4,167,921 rows)
+[2026-12-21 22:51:25] Already up to date through 2026-12-21. Refreshing dashboard only.
