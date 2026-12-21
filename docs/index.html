@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>美股 $10,000 自动模拟盘看板</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>美股 $10,000 多空自动模拟盘看板</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background:#0b1120; color:#e2e8f0; margin:0; padding:16px; }
   h1 { margin:0 0 6px 0; font-size:22px; }
@@ -11,40 +11,40 @@
   .meta { font-size:12px; color:#94a3b8; line-height:1.7; }
   h2 { font-size:15px; margin:20px 0 8px 0; color:#38bdf8; }
   .wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:8px; }
-  table { width:100%; min-width:560px; border-collapse:collapse; background:#1e293b; font-size:12px; }
+  table { width:100%; min-width:600px; border-collapse:collapse; background:#1e293b; font-size:12px; }
   th, td { padding:8px 10px; text-align:left; border-bottom:1px solid #334155; white-space:nowrap; }
   th { background:#0f172a; color:#94a3b8; font-weight:600; }
 </style></head><body>
-<h1>美股 LightGBM 错配反转 — $10,000 自动模拟盘</h1>
-<div class="sub">启动日: 2026-12-21 | 最新行情日: <b>2026-12-21</b> | 更新时间: 2026-12-21 20:57 | 规则锁死（次日开盘买，持满5天收盘卖，双边0.4%成本）</div>
+<h1>美股 LightGBM 错配反转 — $10,000 多空自动模拟盘</h1>
+<div class="sub">模式: <b>多空双做 (Long & Short)</b> | 启动日: 2026-12-21 | 最新行情日: <b>2026-12-21</b> | 更新时间: 2026-12-21 21:56 | 次日开盘成交，持满5天收盘平仓，双边0.4%成本</div>
 <div class="grid">
         <div class='card' style='border-top:4px solid #38bdf8'>
-          <h3>方案A: 高置信(12.5-17.5%) + 凯利 + RSP对冲</h3>
+          <h3>方案A: 高置信多空(12.5-17.5%) + 凯利 + RSP对冲</h3>
           <div class='big'>$10,001.56 <span style='color:#22c55e;font-size:18px'>(+1.56 / +0.02%)</span></div>
           <div class='meta'>
-            剩余现金: <b>$10,001.56</b> | 当前持仓: <b>0只</b> |
-            明日待买: <b>0只</b><br/>
-            已平仓: <b>0笔</b> (胜率 0.0%) | 同期 SPY: <b>+0.00%</b>
+            剩余现金: <b>$10,001.56</b> | 持仓: <b>0多 / 0空</b> |
+            明日待开: <b>0只</b><br/>
+            已平仓: <b>0笔</b> (胜率 0.0%) | 做多累计: <b>$+0</b> / 做空累计: <b>$+0</b> | 同期 SPY: <b>+0.00%</b>
           </div>
         </div>
         <div class='card' style='border-top:4px solid #22c55e'>
-          <h3>方案B: 全信号(>=10%) + 凯利 + 不对冲</h3>
+          <h3>方案B: 全信号多空(|edge|>=10%) + 凯利 + 不对冲</h3>
           <div class='big'>$10,001.56 <span style='color:#22c55e;font-size:18px'>(+1.56 / +0.02%)</span></div>
           <div class='meta'>
-            剩余现金: <b>$10,001.56</b> | 当前持仓: <b>0只</b> |
-            明日待买: <b>0只</b><br/>
-            已平仓: <b>0笔</b> (胜率 0.0%) | 同期 SPY: <b>+0.00%</b>
+            剩余现金: <b>$10,001.56</b> | 持仓: <b>0多 / 0空</b> |
+            明日待开: <b>0只</b><br/>
+            已平仓: <b>0笔</b> (胜率 0.0%) | 做多累计: <b>$+0</b> / 做空累计: <b>$+0</b> | 同期 SPY: <b>+0.00%</b>
           </div>
         </div></div>
 <h2>净值曲线对比（$10,000 起步）</h2>
-<p style='color:#94a3b8;padding:16px'>模拟盘刚启动第 1 天，明天起将自动绘制净值对比曲线。</p>
-<h2>下一交易日开盘待自动买入清单</h2>
-<div class="wrap"><table><tr><th>组合</th><th>代码</th><th>最新收盘</th><th>模型偏离</th><th>凯利仓位</th><th>特征备注</th></tr>
-<tr><td colspan='6' style='color:#94a3b8'>方案A: 明日无新开仓信号（现金继续吃 4% 年化息）</td></tr><tr><td colspan='6' style='color:#94a3b8'>方案B: 明日无新开仓信号（现金继续吃 4% 年化息）</td></tr></table></div>
+<p style='color:#94a3b8;padding:16px'>多空模拟盘刚启动第 1 天，明天起将自动绘制净值对比曲线。</p>
+<h2>下一交易日开盘待自动开仓清单</h2>
+<div class="wrap"><table><tr><th>组合</th><th>方向</th><th>代码</th><th>最新收盘</th><th>模型偏离</th><th>凯利仓位</th><th>特征备注</th></tr>
+<tr><td colspan='7' style='color:#94a3b8'>方案A: 明日无新开仓信号（现金继续吃 4% 年化息）</td></tr><tr><td colspan='7' style='color:#94a3b8'>方案B: 明日无新开仓信号（现金继续吃 4% 年化息）</td></tr></table></div>
 <h2>当前模拟持仓（实时盯市）</h2>
-<div class="wrap"><table><tr><th>组合</th><th>代码</th><th>买入日</th><th>买入开盘价</th><th>最新收盘</th><th>投入本金</th><th>持有天数</th><th>浮动盈亏</th></tr>
-<tr><td colspan='8' style='color:#94a3b8'>当前暂无持仓（等待下一交易日开盘自动成交）</td></tr></table></div>
+<div class="wrap"><table><tr><th>组合</th><th>方向</th><th>代码</th><th>开仓日</th><th>开仓开盘价</th><th>最新收盘</th><th>投入本金</th><th>持有天数</th><th>浮动盈亏</th></tr>
+<tr><td colspan='9' style='color:#94a3b8'>当前暂无持仓（等待下一交易日开盘自动成交）</td></tr></table></div>
 <h2>最近已平仓记录（近 30 笔）</h2>
-<div class="wrap"><table><tr><th>组合</th><th>代码</th><th>持有区间</th><th>买→卖价格</th><th>投入本金</th><th>净盈亏（扣0.4%成本）</th></tr>
-<tr><td colspan='6' style='color:#94a3b8'>暂无已平仓记录（持满 5 个交易日后自动平仓结算）</td></tr></table></div>
+<div class="wrap"><table><tr><th>组合</th><th>方向</th><th>代码</th><th>持有区间</th><th>开→平价格</th><th>投入本金</th><th>净盈亏（扣0.4%成本）</th></tr>
+<tr><td colspan='7' style='color:#94a3b8'>暂无已平仓记录（持满 5 个交易日后自动平仓结算）</td></tr></table></div>
 </body></html>

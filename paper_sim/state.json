@@ -1,17 +1,18 @@
 {
-  "created_at": "2026-12-21 20:57:04",
+  "mode": "long_short",
+  "created_at": "2026-12-21 21:56:38",
   "start_date": "2026-12-21",
   "last_processed_date": "2026-12-21",
-  "spy_start_price": 731.7109985351562,
+  "spy_start_price": 731.47998046875,
   "portfolios": {
     "A_HighConv_Hedged": {
-      "name": "方案A: 高置信(12.5-17.5%) + 凯利 + RSP对冲",
+      "name": "方案A: 高置信多空(12.5-17.5%) + 凯利 + RSP对冲",
       "hedge_rsp": true,
       "edge_min": 0.125,
       "edge_max": 0.175,
       "cash": 10001.556498627913,
       "positions": [],
-      "pending_buys": [],
+      "pending_orders": [],
       "closed_trades": [],
       "equity_curve": [
         {
@@ -25,13 +26,13 @@
       ]
     },
     "B_Standard_Unhedged": {
-      "name": "方案B: 全信号(>=10%) + 凯利 + 不对冲",
+      "name": "方案B: 全信号多空(|edge|>=10%) + 凯利 + 不对冲",
       "hedge_rsp": false,
       "edge_min": 0.1,
       "edge_max": 1.0,
       "cash": 10001.556498627913,
       "positions": [],
-      "pending_buys": [],
+      "pending_orders": [],
       "closed_trades": [],
       "equity_curve": [
         {

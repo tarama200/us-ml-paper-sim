@@ -4,3 +4,7 @@
 [2026-12-21 20:57:21] Trained 2026-12 model on 1,252,177 rows in 14.5s
 [2026-12-21 20:57:21] Processed 2026-12-21 | Eligible Long signals (>=10%): 0
 [2026-12-21 20:57:22] Dashboard updated -> /home/runner/work/us-ml-paper-sim/us-ml-paper-sim/paper_sim/dashboard.html
+[2026-12-21 21:55:30] Updating Yahoo Finance bars from 2026-12-14 (1505 tickers)...
+[2026-12-21 21:56:36] Data updated through 2026-12-21 (4,167,921 rows)
+[2026-12-21 21:56:42] Processed 2026-12-21 | Eligible signals (|edge|>=10%): 0 Long / 0 Short
+[2026-12-21 21:56:42] Dashboard updated -> /home/runner/work/us-ml-paper-sim/us-ml-paper-sim/paper_sim/dashboard.html
