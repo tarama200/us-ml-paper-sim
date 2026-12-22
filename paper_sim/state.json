@@ -2,7 +2,7 @@
   "mode": "long_short",
   "created_at": "2026-12-21 21:56:38",
   "start_date": "2026-12-21",
-  "last_processed_date": "2026-12-21",
+  "last_processed_date": "2026-12-22",
   "spy_start_price": 731.47998046875,
   "portfolios": {
     "A_HighConv_Hedged": {
@@ -10,7 +10,7 @@
       "hedge_rsp": true,
       "edge_min": 0.125,
       "edge_max": 0.175,
-      "cash": 10001.556498627913,
+      "cash": 10003.113239524624,
       "positions": [],
       "pending_orders": [],
       "closed_trades": [],
@@ -22,6 +22,14 @@
           "invested": 0,
           "n_pos": 0,
           "spy_eq": 10000.0
+        },
+        {
+          "date": "2026-12-22",
+          "equity": 10003.11,
+          "cash": 10003.11,
+          "invested": 0,
+          "n_pos": 0,
+          "spy_eq": 9962.0
         }
       ]
     },
@@ -30,7 +38,7 @@
       "hedge_rsp": false,
       "edge_min": 0.1,
       "edge_max": 1.0,
-      "cash": 10001.556498627913,
+      "cash": 10003.113239524624,
       "positions": [],
       "pending_orders": [],
       "closed_trades": [],
@@ -42,6 +50,14 @@
           "invested": 0,
           "n_pos": 0,
           "spy_eq": 10000.0
+        },
+        {
+          "date": "2026-12-22",
+          "equity": 10003.11,
+          "cash": 10003.11,
+          "invested": 0,
+          "n_pos": 0,
+          "spy_eq": 9962.0
         }
       ]
     }
