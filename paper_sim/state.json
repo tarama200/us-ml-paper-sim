@@ -2,7 +2,7 @@
   "mode": "long_short",
   "created_at": "2026-12-21 21:56:38",
   "start_date": "2026-12-21",
-  "last_processed_date": "2026-12-22",
+  "last_processed_date": "2026-12-23",
   "spy_start_price": 731.47998046875,
   "portfolios": {
     "A_HighConv_Hedged": {
@@ -10,7 +10,7 @@
       "hedge_rsp": true,
       "edge_min": 0.125,
       "edge_max": 0.175,
-      "cash": 10003.113239524624,
+      "cash": 10004.670222727842,
       "positions": [],
       "pending_orders": [],
       "closed_trades": [],
@@ -30,6 +30,14 @@
           "invested": 0,
           "n_pos": 0,
           "spy_eq": 9962.0
+        },
+        {
+          "date": "2026-12-23",
+          "equity": 10004.67,
+          "cash": 10004.67,
+          "invested": 0,
+          "n_pos": 0,
+          "spy_eq": 10040.47
         }
       ]
     },
@@ -38,9 +46,30 @@
       "hedge_rsp": false,
       "edge_min": 0.1,
       "edge_max": 1.0,
-      "cash": 10003.113239524624,
+      "cash": 10004.670222727842,
       "positions": [],
-      "pending_orders": [],
+      "pending_orders": [
+        {
+          "signal_date": "2026-12-23",
+          "ticker": "ACMR",
+          "side": 1,
+          "edge_pct": 11.69,
+          "weight": 0.08392784900560087,
+          "close": 37.18,
+          "adv20_m": 44.3,
+          "ann_vol_pct": 79.2
+        },
+        {
+          "signal_date": "2026-12-23",
+          "ticker": "UCTT",
+          "side": 1,
+          "edge_pct": 10.26,
+          "weight": 0.06007379889055293,
+          "close": 36.81,
+          "adv20_m": 43.1,
+          "ann_vol_pct": 87.7
+        }
+      ],
       "closed_trades": [],
       "equity_curve": [
         {
@@ -58,6 +87,14 @@
           "invested": 0,
           "n_pos": 0,
           "spy_eq": 9962.0
+        },
+        {
+          "date": "2026-12-23",
+          "equity": 10004.67,
+          "cash": 10004.67,
+          "invested": 0,
+          "n_pos": 0,
+          "spy_eq": 10040.47
         }
       ]
     }

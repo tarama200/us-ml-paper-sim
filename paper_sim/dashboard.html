@@ -16,31 +16,31 @@
   th { background:#0f172a; color:#94a3b8; font-weight:600; }
 </style></head><body>
 <h1>美股 LightGBM 错配反转 — $10,000 多空自动模拟盘</h1>
-<div class="sub">模式: <b>多空双做 (Long & Short)</b> | 启动日: 2026-12-21 | 最新行情日: <b>2026-12-22</b> | 更新时间: 2026-12-22 22:49 | 次日开盘成交，持满5天收盘平仓，双边0.4%成本</div>
+<div class="sub">模式: <b>多空双做 (Long & Short)</b> | 启动日: 2026-12-21 | 最新行情日: <b>2026-12-23</b> | 更新时间: 2026-12-23 22:50 | 次日开盘成交，持满5天收盘平仓，双边0.4%成本</div>
 <div class="grid">
         <div class='card' style='border-top:4px solid #38bdf8'>
           <h3>方案A: 高置信多空(12.5-17.5%) + 凯利 + RSP对冲</h3>
-          <div class='big'>$10,003.11 <span style='color:#22c55e;font-size:18px'>(+3.11 / +0.03%)</span></div>
+          <div class='big'>$10,004.67 <span style='color:#22c55e;font-size:18px'>(+4.67 / +0.05%)</span></div>
           <div class='meta'>
-            剩余现金: <b>$10,003.11</b> | 持仓: <b>0多 / 0空</b> |
+            剩余现金: <b>$10,004.67</b> | 持仓: <b>0多 / 0空</b> |
             明日待开: <b>0只</b><br/>
-            已平仓: <b>0笔</b> (胜率 0.0%) | 做多累计: <b>$+0</b> / 做空累计: <b>$+0</b> | 同期 SPY: <b>-0.38%</b>
+            已平仓: <b>0笔</b> (胜率 0.0%) | 做多累计: <b>$+0</b> / 做空累计: <b>$+0</b> | 同期 SPY: <b>+0.40%</b>
           </div>
         </div>
         <div class='card' style='border-top:4px solid #22c55e'>
           <h3>方案B: 全信号多空(|edge|>=10%) + 凯利 + 不对冲</h3>
-          <div class='big'>$10,003.11 <span style='color:#22c55e;font-size:18px'>(+3.11 / +0.03%)</span></div>
+          <div class='big'>$10,004.67 <span style='color:#22c55e;font-size:18px'>(+4.67 / +0.05%)</span></div>
           <div class='meta'>
-            剩余现金: <b>$10,003.11</b> | 持仓: <b>0多 / 0空</b> |
-            明日待开: <b>0只</b><br/>
-            已平仓: <b>0笔</b> (胜率 0.0%) | 做多累计: <b>$+0</b> / 做空累计: <b>$+0</b> | 同期 SPY: <b>-0.38%</b>
+            剩余现金: <b>$10,004.67</b> | 持仓: <b>0多 / 0空</b> |
+            明日待开: <b>2只</b><br/>
+            已平仓: <b>0笔</b> (胜率 0.0%) | 做多累计: <b>$+0</b> / 做空累计: <b>$+0</b> | 同期 SPY: <b>+0.40%</b>
           </div>
         </div></div>
 <h2>净值曲线对比（$10,000 起步）</h2>
-<svg viewBox='0 0 820 240' style='width:100%;max-width:860px;height:auto;background:#0f172a;border-radius:10px'><line x1='38' y1='202' x2='782' y2='202' stroke='#334155'/><text x='38' y='20' fill='#94a3b8' font-size='12'>最高 $10,053 | 最低 $9,912 | 蓝=方案A(高置信多空对冲)  绿=方案B(全信号多空)  灰=SPY基准</text><polyline fill='none' stroke='#64748b' stroke-width='2.4' points='38.0,99.8 782.0,144.0'/><polyline fill='none' stroke='#22c55e' stroke-width='2.4' points='38.0,98.0 782.0,96.2'/><polyline fill='none' stroke='#38bdf8' stroke-width='2.4' points='38.0,98.0 782.0,96.2'/></svg>
+<svg viewBox='0 0 820 240' style='width:100%;max-width:860px;height:auto;background:#0f172a;border-radius:10px'><line x1='38' y1='202' x2='782' y2='202' stroke='#334155'/><text x='38' y='20' fill='#94a3b8' font-size='12'>最高 $10,091 | 最低 $9,912 | 蓝=方案A(高置信多空对冲)  绿=方案B(全信号多空)  灰=SPY基准</text><polyline fill='none' stroke='#64748b' stroke-width='2.4' points='38.0,121.3 410.0,156.2 782.0,84.1'/><polyline fill='none' stroke='#22c55e' stroke-width='2.4' points='38.0,119.9 410.0,118.5 782.0,117.0'/><polyline fill='none' stroke='#38bdf8' stroke-width='2.4' points='38.0,119.9 410.0,118.5 782.0,117.0'/></svg>
 <h2>下一交易日开盘待自动开仓清单</h2>
 <div class="wrap"><table><tr><th>组合</th><th>方向</th><th>代码</th><th>最新收盘</th><th>模型偏离</th><th>凯利仓位</th><th>特征备注</th></tr>
-<tr><td colspan='7' style='color:#94a3b8'>方案A: 明日无新开仓信号（现金继续吃 4% 年化息）</td></tr><tr><td colspan='7' style='color:#94a3b8'>方案B: 明日无新开仓信号（现金继续吃 4% 年化息）</td></tr></table></div>
+<tr><td colspan='7' style='color:#94a3b8'>方案A: 明日无新开仓信号（现金继续吃 4% 年化息）</td></tr><tr><td>方案B</td><td><span style='background:#14532d;color:#86efac;padding:2px 6px;border-radius:4px;font-weight:600'>做多 LONG</span></td><td><b>ACMR</b></td><td>$37.18</td><td>+11.69%</td><td>8.4% (~$839)</td><td>波动 79% / 均额 $44M</td></tr><tr><td>方案B</td><td><span style='background:#14532d;color:#86efac;padding:2px 6px;border-radius:4px;font-weight:600'>做多 LONG</span></td><td><b>UCTT</b></td><td>$36.81</td><td>+10.26%</td><td>6.0% (~$601)</td><td>波动 88% / 均额 $43M</td></tr></table></div>
 <h2>当前模拟持仓（实时盯市）</h2>
 <div class="wrap"><table><tr><th>组合</th><th>方向</th><th>代码</th><th>开仓日</th><th>开仓开盘价</th><th>最新收盘</th><th>投入本金</th><th>持有天数</th><th>浮动盈亏</th></tr>
 <tr><td colspan='9' style='color:#94a3b8'>当前暂无持仓（等待下一交易日开盘自动成交）</td></tr></table></div>
